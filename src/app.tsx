@@ -65,6 +65,69 @@ export default function App() {
   )
 }
 
+
+// Two-sided UV atlas, preserving the original card mesh and all physical joints.
+function configureCard(geometry, photo, strap) {
+  if (!geometry.userData.minchikUV) {
+    const position = geometry.attributes.position
+    const normal = geometry.attributes.normal
+    const uv = geometry.attributes.uv
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      const nz = normal.getZ(i)
+      const front = nz > 0.1 || (Math.abs(nz) <= 0.1 && z >= 0.00335)
+      const u = (x + 0.358209) / 0.716418
+      const v = (1.02290523 - y) / 1.00000012
+      uv.setXY(i, front ? 0.005 + 0.49 * u : 0.505 + 0.49 * (1 - u), 0.005 + 0.99 * v)
+    }
+    uv.needsUpdate = true
+    geometry.userData.minchikUV = true
+  }
+  if (!photo.userData.minchikAtlas) {
+    const source = photo.image
+    const cvs = document.createElement('canvas')
+    cvs.width = 1440
+    cvs.height = 1000
+    const ctx = cvs.getContext('2d')
+    ctx.fillStyle = '#151515'
+    ctx.fillRect(0, 0, 720, 1000)
+    const scale = Math.min(690 / source.width, 895 / source.height)
+    const dw = source.width * scale, dh = source.height * scale
+    ctx.drawImage(source, (720 - dw) / 2, 100 + (895 - dh) / 2, dw, dh)
+    ctx.fillStyle = '#a51920'
+    ctx.fillRect(720, 0, 720, 1000)
+    ctx.fillStyle = '#f4cf67'
+    ctx.font = '400 440px "DejaVu Sans", "Segoe UI Symbol", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('☭', 1080, 505)
+    photo.image = cvs
+    photo.flipY = false
+    photo.colorSpace = THREE.SRGBColorSpace
+    photo.repeat.set(1, 1)
+    photo.offset.set(0, 0)
+    photo.needsUpdate = true
+    photo.userData.minchikAtlas = true
+  }
+  if (!strap.userData.minchikLabel) {
+    const cvs = document.createElement('canvas')
+    cvs.width = 1024
+    cvs.height = 248
+    const ctx = cvs.getContext('2d')
+    ctx.fillStyle = '#141414'
+    ctx.fillRect(0, 0, 1024, 248)
+    ctx.fillStyle = '#fafafa'
+    ctx.font = 'bold 155px Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('МИНЧИК', 512, 124, 950)
+    strap.image = cvs
+    strap.colorSpace = THREE.SRGBColorSpace
+    strap.needsUpdate = true
+    strap.userData.minchikLabel = true
+  }
+}
+
 function Band({ maxSpeed = 50, minSpeed = 10 }) {
   const band = useRef(),
     fixed = useRef(),
@@ -89,9 +152,7 @@ function Band({ maxSpeed = 50, minSpeed = 10 }) {
   const { nodes, materials } = useGLTF('tag.glb')
   const texture = useTexture('wire.png')
   const photoTexture = useTexture('photo.webp')
-  photoTexture.colorSpace = THREE.SRGBColorSpace
-  photoTexture.repeat.set(1, 0.79)
-  photoTexture.offset.set(0, 0.105)
+  configureCard(nodes.card.geometry, photoTexture, texture)
 
   const { width, height } = useThree((state) => state.size)
   const [curve] = useState(
@@ -188,6 +249,14 @@ function Band({ maxSpeed = 50, minSpeed = 10 }) {
           <group
             scale={2.25}
             position={[0, -1.2, -0.05]}
+            onDoubleClick={() => {
+              const body = card.current
+              if (body) {
+                const q = body.rotation()
+                body.setRotation({ x: -q.z, y: q.w, z: q.x, w: -q.y }, true)
+                body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+              }
+            }}
             onPointerOver={() => hover(true)}
             onPointerOut={() => hover(false)}
             onPointerUp={(e) => (
@@ -206,10 +275,10 @@ function Band({ maxSpeed = 50, minSpeed = 10 }) {
               <meshPhysicalMaterial
                 map={photoTexture}
                 map-anisotropy={16}
-                clearcoat={1}
-                clearcoatRoughness={0.15}
-                roughness={0.3}
-                metalness={0.5}
+                clearcoat={0.65}
+                clearcoatRoughness={0.2}
+                roughness={0.48}
+                metalness={0.05}
               />
             </mesh>
             <mesh
@@ -228,7 +297,7 @@ function Band({ maxSpeed = 50, minSpeed = 10 }) {
           depthTest={false}
           resolution={[width, height]}
           useMap
-          repeat={[-3, 1]}
+          repeat={[3, 1]}
           lineWidth={1}
           map={texture}
         />
