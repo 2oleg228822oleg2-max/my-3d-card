@@ -21,7 +21,7 @@ import { MeshLineGeometry, MeshLineMaterial } from 'meshline'
 extend({ MeshLineGeometry, MeshLineMaterial })
 useGLTF.preload('tag.glb')
 useTexture.preload('wire.png')
-useTexture.preload('photo.jpg')
+useTexture.preload('photo.webp')
 
 export default function App() {
   return (
@@ -88,7 +88,7 @@ function Band({ maxSpeed = 50, minSpeed = 10 }) {
 
   const { nodes, materials } = useGLTF('tag.glb')
   const texture = useTexture('wire.png')
-  const photoTexture = useTexture('photo.jpg')
+  const photoTexture = useTexture('photo.webp')
   photoTexture.colorSpace = THREE.SRGBColorSpace
   photoTexture.repeat.set(1, 0.79)
   photoTexture.offset.set(0, 0.105)
